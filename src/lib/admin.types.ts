@@ -1,4 +1,5 @@
 export interface AdminConfig {
+  AnnouncementHistory?: AnnouncementHistoryEntry[];
   SiteConfig: {
     SiteName: string;
     Announcement: string;
@@ -33,6 +34,14 @@ export interface AdminConfig {
     from: 'config' | 'custom';
     disabled?: boolean;
   }[];
+}
+
+export interface AnnouncementHistoryEntry {
+  id: string;
+  content: string;
+  publishedAt: string | null;
+  publishedBy: string;
+  type: 'published' | 'withdrawn';
 }
 
 export interface AdminConfigResult {

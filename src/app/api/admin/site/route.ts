@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
     if (
       typeof SiteName !== 'string' ||
       typeof Announcement !== 'string' ||
+      Announcement.length > 10000 ||
       typeof SearchDownstreamMaxPage !== 'number' ||
       typeof SiteInterfaceCacheTime !== 'number' ||
       typeof DoubanProxyType !== 'string' ||
@@ -78,6 +79,41 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: '权限不足' }, { status: 401 });
       }
     }
+
+    const announcementHistory = adminConfig.AnnouncementHistory || [];
+    const currentAnnouncement = adminConfig.SiteConfig.Announcement;
+    if (!announcementHistory.length && currentAnnouncement.trim()) {
+      announcementHistory.push({
+        id: `legacy-${Date.now()}`,
+        content: currentAnnouncement,
+        publishedAt: null,
+        publishedBy: '旧公告',
+        type: 'published',
+      });
+    }
+    if (Announcement !== currentAnnouncement) {
+      if (
+        currentAnnouncement.trim() &&
+        announcementHistory[announcementHistory.length - 1]?.content !==
+          currentAnnouncement
+      ) {
+        announcementHistory.push({
+          id: `legacy-${Date.now()}`,
+          content: currentAnnouncement,
+          publishedAt: null,
+          publishedBy: '旧公告',
+          type: 'published',
+        });
+      }
+      announcementHistory.push({
+        id: crypto.randomUUID(),
+        content: Announcement,
+        publishedAt: new Date().toISOString(),
+        publishedBy: username,
+        type: Announcement.trim() ? 'published' : 'withdrawn',
+      });
+    }
+    adminConfig.AnnouncementHistory = announcementHistory.slice(-100);
 
     // 更新缓存中的站点设置
     adminConfig.SiteConfig = {

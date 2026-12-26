@@ -177,35 +177,24 @@ function HomeClient() {
 
   return (
     <PageLayout>
-      <div className='px-2 sm:px-10 py-4 sm:py-8 overflow-visible'>
+      <div className='px-2 py-2 overflow-visible sm:px-6 sm:py-4'>
         {activeTab === 'home' && (
-          <section className='mx-auto mb-6 max-w-[95%] overflow-hidden rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-800 px-5 py-6 text-white shadow-lg shadow-emerald-950/10 sm:px-8 sm:py-7'>
-            <div className='flex flex-wrap items-center justify-between gap-5'>
-              <div>
-                <p className='mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200'>
-                  SINGULARITY TV
-                </p>
-                <h1 className='text-2xl font-bold tracking-tight sm:text-3xl'>
-                  找一部想看的
-                </h1>
-                <p className='mt-2 text-sm text-emerald-100/80'>
-                  搜索片名，挑选片源，继续播放
-                </p>
-              </div>
-              <Link
-                href='/search'
-                className='flex h-11 w-full items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 text-sm text-white/75 transition hover:border-white/30 hover:bg-white/15 sm:w-72'
-              >
-                <Search size={17} />
-                <span className='flex-1'>搜索电影、剧集、动漫</span>
-                <ChevronRight size={17} />
-              </Link>
-            </div>
+          <section className='mx-auto mb-3 flex max-w-full items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-white/75 px-4 py-2.5 shadow-sm dark:bg-gray-900/75'>
+            <h1 className='text-base font-semibold tracking-tight text-gray-800 dark:text-gray-100'>
+              热门推荐
+            </h1>
+            <Link
+              href='/search'
+              className='flex h-9 items-center gap-2 rounded-xl bg-emerald-700 px-3 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800'
+            >
+              <Search size={16} />
+              搜索影视
+            </Link>
           </section>
         )}
 
         {/* 顶部 Tab 切换 */}
-        <div className='mb-6 flex justify-center'>
+        <div className='mb-4 flex justify-center'>
           <CapsuleSwitch
             options={[
               { label: '首页', value: 'home' },
@@ -216,7 +205,7 @@ function HomeClient() {
           />
         </div>
 
-        <div className='max-w-[95%] mx-auto'>
+        <div className='mx-auto w-full max-w-none'>
           {activeTab === 'favorites' ? (
             // 收藏夹视图
             <section className='mb-8'>
@@ -236,7 +225,7 @@ function HomeClient() {
                   </button>
                 )}
               </div>
-              <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+              <div className='grid grid-cols-3 justify-start gap-x-2 gap-y-8 px-0 sm:grid-cols-[repeat(auto-fill,_11rem)] sm:gap-x-4 sm:gap-y-10'>
                 {favoriteItems.map((item) => (
                   <div key={item.id + item.source} className='w-full'>
                     <VideoCard
@@ -261,9 +250,9 @@ function HomeClient() {
               <ContinueWatching />
 
               {/* 热门电影 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <section className='mb-5'>
+                <div className='mb-2.5 flex items-center justify-between'>
+                  <h2 className='text-lg font-bold text-gray-800 dark:text-gray-200'>
                     热门电影
                   </h2>
                   <Link
@@ -309,9 +298,9 @@ function HomeClient() {
               </section>
 
               {/* 热门剧集 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <section className='mb-5'>
+                <div className='mb-2.5 flex items-center justify-between'>
+                  <h2 className='text-lg font-bold text-gray-800 dark:text-gray-200'>
                     热门剧集
                   </h2>
                   <Link
@@ -356,9 +345,9 @@ function HomeClient() {
               </section>
 
               {/* 每日新番放送 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <section className='mb-5'>
+                <div className='mb-2.5 flex items-center justify-between'>
+                  <h2 className='text-lg font-bold text-gray-800 dark:text-gray-200'>
                     新番放送
                   </h2>
                   <Link
@@ -431,9 +420,9 @@ function HomeClient() {
               </section>
 
               {/* 热门综艺 */}
-              <section className='mb-8'>
-                <div className='mb-4 flex items-center justify-between'>
-                  <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
+              <section className='mb-5'>
+                <div className='mb-2.5 flex items-center justify-between'>
+                  <h2 className='text-lg font-bold text-gray-800 dark:text-gray-200'>
                     热门综艺
                   </h2>
                   <Link

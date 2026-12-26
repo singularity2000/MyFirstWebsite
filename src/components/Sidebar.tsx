@@ -2,7 +2,18 @@
 
 'use client';
 
-import { Cat, Clover, Film, Home, Menu, Search, Star, Tv } from 'lucide-react';
+import {
+  Cat,
+  Clover,
+  Film,
+  Home,
+  Megaphone,
+  Menu,
+  Monitor,
+  Search,
+  Star,
+  Tv,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -124,6 +135,7 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
     isCollapsed,
   };
 
+  const [canMonitor, setCanMonitor] = useState(false);
   const [menuItems, setMenuItems] = useState([
     {
       icon: Film,
@@ -145,6 +157,16 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
       label: '综艺',
       href: '/douban?type=show',
     },
+    {
+      icon: Megaphone,
+      label: '公告',
+      href: '/announcements',
+    },
+    {
+      icon: Monitor,
+      label: '用户监控',
+      href: '/monitor',
+    },
   ]);
 
   useEffect(() => {
@@ -159,6 +181,20 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
         },
       ]);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/monitor', { cache: 'no-store' })
+      .then((response) => {
+        if (active && response.ok) {
+          setCanMonitor(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -242,40 +278,42 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
             {/* 菜单项 */}
             <div className='flex-1 overflow-y-auto px-2 pt-4'>
               <div className='space-y-1'>
-                {menuItems.map((item) => {
-                  // 检查当前路径是否匹配这个菜单项
-                  const typeMatch = item.href.match(/type=([^&]+)/)?.[1];
+                {menuItems
+                  .filter((item) => item.href !== '/monitor' || canMonitor)
+                  .map((item) => {
+                    // 检查当前路径是否匹配这个菜单项
+                    const typeMatch = item.href.match(/type=([^&]+)/)?.[1];
 
-                  // 解码URL以进行正确的比较
-                  const decodedActive = decodeURIComponent(active);
-                  const decodedItemHref = decodeURIComponent(item.href);
+                    // 解码URL以进行正确的比较
+                    const decodedActive = decodeURIComponent(active);
+                    const decodedItemHref = decodeURIComponent(item.href);
 
-                  const isActive =
-                    decodedActive === decodedItemHref ||
-                    (decodedActive.startsWith('/douban') &&
-                      decodedActive.includes(`type=${typeMatch}`));
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.label}
-                      href={item.href}
-                      onClick={() => setActive(item.href)}
-                      data-active={isActive}
-                      className={`group flex items-center rounded-lg px-2 py-2 pl-4 text-sm text-gray-700 hover:bg-gray-100/30 hover:text-green-600 data-[active=true]:bg-green-500/20 data-[active=true]:text-green-700 transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-green-400 dark:data-[active=true]:bg-green-500/10 dark:data-[active=true]:text-green-400 ${
-                        isCollapsed ? 'w-full max-w-none mx-0' : 'mx-0'
-                      } gap-3 justify-start`}
-                    >
-                      <div className='w-4 h-4 flex items-center justify-center'>
-                        <Icon className='h-4 w-4 text-gray-500 group-hover:text-green-600 data-[active=true]:text-green-700 dark:text-gray-400 dark:group-hover:text-green-400 dark:data-[active=true]:text-green-400' />
-                      </div>
-                      {!isCollapsed && (
-                        <span className='whitespace-nowrap transition-opacity duration-200 opacity-100'>
-                          {item.label}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
+                    const isActive =
+                      decodedActive === decodedItemHref ||
+                      (decodedActive.startsWith('/douban') &&
+                        decodedActive.includes(`type=${typeMatch}`));
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.label}
+                        href={item.href}
+                        onClick={() => setActive(item.href)}
+                        data-active={isActive}
+                        className={`group flex items-center rounded-lg px-2 py-2 pl-4 text-sm text-gray-700 hover:bg-gray-100/30 hover:text-green-600 data-[active=true]:bg-green-500/20 data-[active=true]:text-green-700 transition-colors duration-200 min-h-[40px] dark:text-gray-300 dark:hover:text-green-400 dark:data-[active=true]:bg-green-500/10 dark:data-[active=true]:text-green-400 ${
+                          isCollapsed ? 'w-full max-w-none mx-0' : 'mx-0'
+                        } gap-3 justify-start`}
+                      >
+                        <div className='w-4 h-4 flex items-center justify-center'>
+                          <Icon className='h-4 w-4 text-gray-500 group-hover:text-green-600 data-[active=true]:text-green-700 dark:text-gray-400 dark:group-hover:text-green-400 dark:data-[active=true]:text-green-400' />
+                        </div>
+                        {!isCollapsed && (
+                          <span className='whitespace-nowrap transition-opacity duration-200 opacity-100'>
+                            {item.label}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
               </div>
             </div>
           </div>

@@ -2,7 +2,17 @@
 
 'use client';
 
-import { Cat, Clover, Film, Home, Search, Star, Tv } from 'lucide-react';
+import {
+  Cat,
+  Clover,
+  Film,
+  Home,
+  Megaphone,
+  Monitor,
+  Search,
+  Star,
+  Tv,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -43,7 +53,10 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
       label: '综艺',
       href: '/douban?type=show',
     },
+    { icon: Megaphone, label: '公告', href: '/announcements' },
+    { icon: Monitor, label: '监控', href: '/monitor' },
   ]);
+  const [canMonitor, setCanMonitor] = useState(false);
 
   useEffect(() => {
     const runtimeConfig = (window as any).RUNTIME_CONFIG;
@@ -57,6 +70,18 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
         },
       ]);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/monitor', { cache: 'no-store' })
+      .then((response) => {
+        if (active && response.ok) setCanMonitor(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
 
   const isActive = (href: string) => {
@@ -84,38 +109,40 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
       }}
     >
       <ul className='flex items-center overflow-x-auto scrollbar-hide'>
-        {navItems.map((item) => {
-          const active = isActive(item.href);
-          return (
-            <li
-              key={item.href}
-              className='flex-shrink-0'
-              style={{ width: '20vw', minWidth: '20vw' }}
-            >
-              <Link
-                href={item.href}
-                className='flex flex-col items-center justify-center w-full h-14 gap-1 text-xs'
+        {navItems
+          .filter((item) => item.href !== '/monitor' || canMonitor)
+          .map((item) => {
+            const active = isActive(item.href);
+            return (
+              <li
+                key={item.href}
+                className='flex-shrink-0'
+                style={{ width: '20vw', minWidth: '20vw' }}
               >
-                <item.icon
-                  className={`h-6 w-6 ${
-                    active
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-gray-500 dark:text-gray-400'
-                  }`}
-                />
-                <span
-                  className={
-                    active
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-gray-600 dark:text-gray-300'
-                  }
+                <Link
+                  href={item.href}
+                  className='flex flex-col items-center justify-center w-full h-14 gap-1 text-xs'
                 >
-                  {item.label}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+                  <item.icon
+                    className={`h-6 w-6 ${
+                      active
+                        ? 'text-green-600 dark:text-green-400'
+                        : 'text-gray-500 dark:text-gray-400'
+                    }`}
+                  />
+                  <span
+                    className={
+                      active
+                        ? 'text-green-600 dark:text-green-400'
+                        : 'text-gray-600 dark:text-gray-300'
+                    }
+                  >
+                    {item.label}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
       </ul>
     </nav>
   );

@@ -1566,44 +1566,24 @@ const SiteConfigComponent = ({ config }: { config: AdminConfig | null }) => {
 
       {/* 站点公告 */}
       <div>
-        <label
-          className={`block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 ${
-            isD1Storage || isUpstashStorage ? 'opacity-50' : ''
-          }`}
-        >
+        <label className='mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300'>
           站点公告
-          {isD1Storage && (
-            <span className='ml-2 text-xs text-gray-500 dark:text-gray-400'>
-              (D1 环境下请通过环境变量修改)
-            </span>
-          )}
-          {isUpstashStorage && (
-            <span className='ml-2 text-xs text-gray-500 dark:text-gray-400'>
-              (Upstash 环境下请通过环境变量修改)
-            </span>
-          )}
         </label>
         <textarea
           value={siteSettings.Announcement}
           onChange={(e) =>
-            !isD1Storage &&
-            !isUpstashStorage &&
             setSiteSettings((prev) => ({
               ...prev,
               Announcement: e.target.value,
             }))
           }
-          disabled={isD1Storage || isUpstashStorage}
           rows={3}
           placeholder={'可直接换行编辑公告内容。\n留空则不显示公告。'}
-          className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent ${
-            isD1Storage || isUpstashStorage
-              ? 'opacity-50 cursor-not-allowed'
-              : ''
-          }`}
+          maxLength={10000}
+          className='w-full resize-y rounded-xl border border-gray-300 bg-white px-3 py-2 text-gray-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'
         />
         <p className='mt-2 text-xs text-gray-500 dark:text-gray-400'>
-          支持直接换行，访客看到的公告会按这里的分行显示。
+          支持直接换行。保存后访客可以看到新公告，旧公告会留在公告历史中。
         </p>
       </div>
 
