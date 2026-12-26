@@ -66,6 +66,8 @@ const nextConfig = {
 
 const withPWA = require('next-pwa')({
   dest: 'public',
+  // README 演示截图不参与网站离线预缓存。
+  publicExcludes: ['!noprecache/**/*', '!screenshot*.png'],
   disable: process.env.NODE_ENV === 'development',
   register: true,
   skipWaiting: true,

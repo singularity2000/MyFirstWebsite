@@ -50,6 +50,8 @@ function MonitorPageClient() {
   const [query, setQuery] = useState('');
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const [attempt, retry] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -85,8 +87,9 @@ function MonitorPageClient() {
       return;
     }
     let active = true;
+    setDetails(null);
     setLoadingDetails(true);
-    setError('');
+    setDetailsError('');
     fetch('/api/admin/monitor?user=' + encodeURIComponent(selectedUser), {
       cache: 'no-store',
     })
@@ -97,7 +100,7 @@ function MonitorPageClient() {
       })
       .catch((requestError) => {
         if (active) {
-          setError(
+          setDetailsError(
             requestError instanceof Error
               ? requestError.message
               : '无法读取用户数据'
@@ -110,7 +113,7 @@ function MonitorPageClient() {
     return () => {
       active = false;
     };
-  }, [selectedUser]);
+  }, [selectedUser, attempt]);
 
   const filteredUsers = useMemo(
     () =>
@@ -142,14 +145,14 @@ function MonitorPageClient() {
       <div className='mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6'>
         <header className='mb-4 flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-3'>
-            <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'>
+            <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--tint)] text-[var(--accent)]'>
               <Eye size={19} />
             </div>
             <div>
               <h1 className='text-xl font-bold text-gray-900 dark:text-gray-100'>
                 用户监控
               </h1>
-              <p className='text-xs text-gray-500 dark:text-gray-400'>
+              <p className='text-xs text-[var(--muted)]'>
                 仅站长可见 · 查看收藏与观影进度
               </p>
             </div>
@@ -165,8 +168,8 @@ function MonitorPageClient() {
             {error}
           </div>
         ) : (
-          <div className='grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]'>
-            <aside className='rounded-2xl border border-gray-200 bg-white/80 p-3 shadow-sm dark:border-gray-800 dark:bg-gray-900/70'>
+          <div className='grid grid-cols-1 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]'>
+            <aside className='min-w-0 rounded-2xl border border-gray-200 bg-white/80 p-3 shadow-sm dark:border-gray-800 dark:bg-gray-900/70'>
               <label className='relative mb-3 block'>
                 <Search
                   size={16}
@@ -175,11 +178,12 @@ function MonitorPageClient() {
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
+                  aria-label='查找用户'
                   placeholder='查找用户'
-                  className='w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 dark:border-gray-700 dark:bg-gray-950'
+                  className='w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-[var(--accent)] dark:border-gray-700 dark:bg-gray-950'
                 />
               </label>
-              <div className='max-h-[65vh] space-y-1 overflow-y-auto'>
+              <div className='max-h-[26vh] lg:max-h-[65vh] space-y-1 overflow-y-auto'>
                 {loadingUsers ? (
                   <p className='px-3 py-5 text-center text-sm text-gray-500'>
                     正在读取用户…
@@ -188,16 +192,22 @@ function MonitorPageClient() {
                   filteredUsers.map((user) => (
                     <button
                       key={user.username}
-                      onClick={() => setSelectedUser(user.username)}
+                      onClick={() => {
+                        if (user.username !== selectedUser) {
+                          setDetails(null);
+                          setLoadingDetails(true);
+                          setSelectedUser(user.username);
+                        }
+                      }}
                       className={
                         'flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition ' +
                         (selectedUser === user.username
-                          ? 'bg-emerald-50 font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                          ? 'bg-[var(--tint)] font-semibold text-[var(--accent)]'
                           : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800')
                       }
                     >
                       <span className='truncate'>{user.username}</span>
-                      <span className='ml-2 text-[10px] text-gray-400'>
+                      <span className='ml-2 shrink-0 text-xs text-[var(--muted)]'>
                         {user.role === 'owner'
                           ? '站长'
                           : user.role === 'admin'
@@ -220,7 +230,7 @@ function MonitorPageClient() {
                   <h2 className='truncate font-semibold text-gray-900 dark:text-gray-100'>
                     {selectedUser || '选择用户'}
                   </h2>
-                  <p className='text-xs text-gray-500 dark:text-gray-400'>
+                  <p className='text-xs text-[var(--muted)]'>
                     {selectedRole === 'owner'
                       ? '站长账户'
                       : selectedRole === 'admin'
@@ -261,7 +271,17 @@ function MonitorPageClient() {
                 </div>
               </div>
 
-              {loadingDetails ? (
+              {detailsError ? (
+                <div className='row-empty' role='alert'>
+                  {detailsError}
+                  <button
+                    className='row-link'
+                    onClick={() => retry((n) => n + 1)}
+                  >
+                    重试
+                  </button>
+                </div>
+              ) : loadingDetails ? (
                 <div className='rounded-2xl border border-gray-200 bg-white/70 px-4 py-12 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900/60'>
                   正在读取记录…
                 </div>
@@ -274,7 +294,9 @@ function MonitorPageClient() {
                         className='flex min-w-0 gap-3 rounded-2xl border border-gray-200 bg-white/80 p-2.5 dark:border-gray-800 dark:bg-gray-900/70'
                       >
                         <img
-                          src={item.cover}
+                          loading='lazy'
+                          referrerPolicy='no-referrer'
+                          src={item.cover || undefined}
                           alt=''
                           className='h-[4.5rem] w-12 shrink-0 rounded-lg bg-gray-100 object-cover dark:bg-gray-800'
                         />
@@ -305,7 +327,9 @@ function MonitorPageClient() {
                       className='flex min-w-0 gap-3 rounded-2xl border border-gray-200 bg-white/80 p-2.5 dark:border-gray-800 dark:bg-gray-900/70'
                     >
                       <img
-                        src={item.cover}
+                        loading='lazy'
+                        referrerPolicy='no-referrer'
+                        src={item.cover || undefined}
                         alt=''
                         className='h-[4.5rem] w-12 shrink-0 rounded-lg bg-gray-100 object-cover dark:bg-gray-800'
                       />

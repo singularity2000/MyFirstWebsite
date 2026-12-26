@@ -23,7 +23,15 @@ export interface BangumiCalendarData {
 }
 
 export async function GetBangumiCalendarData(): Promise<BangumiCalendarData[]> {
-  const response = await fetch('https://api.bgm.tv/calendar');
-  const data = await response.json();
-  return data;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch('https://api.bgm.tv/calendar', {
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('放送日历加载失败');
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }

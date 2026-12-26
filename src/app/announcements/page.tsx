@@ -9,7 +9,7 @@ export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
 function formatPublishedAt(value: string | null) {
-  if (!value) return '旧公告';
+  if (!value || !Number.isFinite(Date.parse(value))) return '旧公告';
   return new Intl.DateTimeFormat('zh-CN', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -39,16 +39,13 @@ export default async function AnnouncementsPage() {
     <PageLayout activePath='/announcements'>
       <div className='mx-auto w-full max-w-4xl px-4 py-5 sm:px-6 sm:py-7'>
         <header className='mb-5 flex items-center gap-3'>
-          <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'>
+          <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--tint)] text-[var(--accent)]'>
             <Megaphone size={19} />
           </div>
           <div>
             <h1 className='text-xl font-bold text-gray-900 dark:text-gray-100'>
               公告历史
             </h1>
-            <p className='text-sm text-gray-500 dark:text-gray-400'>
-              查看本站发布过的公告
-            </p>
           </div>
         </header>
 
@@ -64,14 +61,16 @@ export default async function AnnouncementsPage() {
                     className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                       entry.type === 'withdrawn'
                         ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                        : 'bg-[var(--tint)] text-[var(--accent)]'
                     }`}
                   >
                     {entry.type === 'withdrawn' ? '公告已撤下' : '公告'}
                   </span>
-                  <span className='text-xs text-gray-500 dark:text-gray-400'>
+                  <span className='text-xs break-all text-gray-500 dark:text-gray-400'>
                     {formatPublishedAt(entry.publishedAt)}
-                    {entry.publishedBy ? ' · ' + entry.publishedBy : ''}
+                    {entry.publishedBy && entry.publishedBy !== '旧公告'
+                      ? ' · ' + entry.publishedBy
+                      : ''}
                   </span>
                 </div>
                 {entry.content ? (

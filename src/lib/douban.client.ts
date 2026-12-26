@@ -92,7 +92,7 @@ async function fetchWithTimeout(
   }
 }
 
-function getDoubanProxyConfig(): {
+export function getDoubanProxyConfig(): {
   proxyType:
     | 'direct'
     | 'cors-proxy-zwei'

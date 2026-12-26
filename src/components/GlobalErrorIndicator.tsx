@@ -44,7 +44,7 @@ export function GlobalErrorIndicator() {
   if (!currentError) return null;
 
   return (
-    <div className='fixed right-4 top-4 z-[2000] w-[min(25rem,calc(100vw-2rem))]'>
+    <div className='fixed right-4 top-[calc(var(--bar)+0.75rem+env(safe-area-inset-top))] z-[2000] w-[min(25rem,calc(100vw-2rem))]'>
       <div
         key={currentError.id}
         role='alert'
