@@ -2,7 +2,7 @@
 
 'use client';
 
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 
@@ -72,31 +72,41 @@ function HomeClient() {
         setLoading(true);
 
         // 并行获取热门电影、热门剧集和热门综艺
-        const [moviesData, tvShowsData, varietyShowsData, bangumiCalendarData] =
-          await Promise.all([
-            getDoubanCategories({
-              kind: 'movie',
-              category: '热门',
-              type: '全部',
-            }),
-            getDoubanCategories({ kind: 'tv', category: 'tv', type: 'tv' }),
-            getDoubanCategories({ kind: 'tv', category: 'show', type: 'show' }),
-            GetBangumiCalendarData(),
-          ]);
+        const sections = await Promise.allSettled([
+          getDoubanCategories({
+            kind: 'movie',
+            category: '热门',
+            type: '全部',
+          }),
+          getDoubanCategories({ kind: 'tv', category: 'tv', type: 'tv' }),
+          getDoubanCategories({ kind: 'tv', category: 'show', type: 'show' }),
+          GetBangumiCalendarData(),
+        ]);
 
-        if (moviesData.code === 200) {
-          setHotMovies(moviesData.list);
+        const [movies, tvShows, varietyShows, bangumi] = sections;
+        if (movies.status === 'fulfilled' && movies.value.code === 200) {
+          setHotMovies(movies.value.list);
+        } else if (movies.status === 'rejected') {
+          console.warn('热门电影加载失败:', movies.reason);
         }
-
-        if (tvShowsData.code === 200) {
-          setHotTvShows(tvShowsData.list);
+        if (tvShows.status === 'fulfilled' && tvShows.value.code === 200) {
+          setHotTvShows(tvShows.value.list);
+        } else if (tvShows.status === 'rejected') {
+          console.warn('热门剧集加载失败:', tvShows.reason);
         }
-
-        if (varietyShowsData.code === 200) {
-          setHotVarietyShows(varietyShowsData.list);
+        if (
+          varietyShows.status === 'fulfilled' &&
+          varietyShows.value.code === 200
+        ) {
+          setHotVarietyShows(varietyShows.value.list);
+        } else if (varietyShows.status === 'rejected') {
+          console.warn('热门综艺加载失败:', varietyShows.reason);
         }
-
-        setBangumiCalendarData(bangumiCalendarData);
+        if (bangumi.status === 'fulfilled') {
+          setBangumiCalendarData(bangumi.value);
+        } else {
+          console.warn('番剧日历加载失败:', bangumi.reason);
+        }
       } catch (error) {
         console.error('获取推荐数据失败:', error);
       } finally {
@@ -168,8 +178,34 @@ function HomeClient() {
   return (
     <PageLayout>
       <div className='px-2 sm:px-10 py-4 sm:py-8 overflow-visible'>
+        {activeTab === 'home' && (
+          <section className='mx-auto mb-6 max-w-[95%] overflow-hidden rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-800 px-5 py-6 text-white shadow-lg shadow-emerald-950/10 sm:px-8 sm:py-7'>
+            <div className='flex flex-wrap items-center justify-between gap-5'>
+              <div>
+                <p className='mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200'>
+                  SINGULARITY TV
+                </p>
+                <h1 className='text-2xl font-bold tracking-tight sm:text-3xl'>
+                  找一部想看的
+                </h1>
+                <p className='mt-2 text-sm text-emerald-100/80'>
+                  搜索片名，挑选片源，继续播放
+                </p>
+              </div>
+              <Link
+                href='/search'
+                className='flex h-11 w-full items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 text-sm text-white/75 transition hover:border-white/30 hover:bg-white/15 sm:w-72'
+              >
+                <Search size={17} />
+                <span className='flex-1'>搜索电影、剧集、动漫</span>
+                <ChevronRight size={17} />
+              </Link>
+            </div>
+          </section>
+        )}
+
         {/* 顶部 Tab 切换 */}
-        <div className='mb-8 flex justify-center'>
+        <div className='mb-6 flex justify-center'>
           <CapsuleSwitch
             options={[
               { label: '首页', value: 'home' },
@@ -457,14 +493,18 @@ function HomeClient() {
               </h3>
               <button
                 onClick={() => handleCloseAnnouncement(announcement)}
-                className='text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-white transition-colors'
+                className='rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white'
                 aria-label='关闭'
-              ></button>
+              >
+                <span aria-hidden='true' className='text-xl leading-none'>
+                  ×
+                </span>
+              </button>
             </div>
             <div className='mb-6'>
               <div className='relative overflow-hidden rounded-lg mb-4 bg-green-50 dark:bg-green-900/20'>
                 <div className='absolute inset-y-0 left-0 w-1.5 bg-green-500 dark:bg-green-400'></div>
-                <p className='ml-4 text-gray-600 dark:text-gray-300 leading-relaxed'>
+                <p className='announcement-copy ml-4 text-gray-600 dark:text-gray-300 leading-relaxed'>
                   {announcement}
                 </p>
               </div>

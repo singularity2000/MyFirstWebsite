@@ -84,6 +84,21 @@
     "xiaomaomi": {
       "api": "https://zy.xmm.hk/api.php/provide/vod",
       "name": "小猫咪资源"
+    },
+    "iqiyizy": {
+      "api": "https://iqiyizyapi.com/api.php/provide/vod",
+      "name": "爱奇艺资源",
+      "detail": "https://iqiyizyapi.com"
+    },
+    "zy360new": {
+      "api": "https://360zyzz.com/api.php/provide/vod",
+      "name": "360资源（新版接口）",
+      "detail": "https://360zyzz.com"
+    },
+    "ffzynew": {
+      "api": "https://api.ffzyapi.com/api.php/provide/vod",
+      "name": "非凡资源（新版接口）",
+      "detail": "https://ffzyapi.com"
     }
   }
 }

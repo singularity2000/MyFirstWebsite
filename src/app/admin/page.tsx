@@ -1595,12 +1595,16 @@ const SiteConfigComponent = ({ config }: { config: AdminConfig | null }) => {
           }
           disabled={isD1Storage || isUpstashStorage}
           rows={3}
+          placeholder={'可直接换行编辑公告内容。\n留空则不显示公告。'}
           className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent ${
             isD1Storage || isUpstashStorage
               ? 'opacity-50 cursor-not-allowed'
               : ''
           }`}
         />
+        <p className='mt-2 text-xs text-gray-500 dark:text-gray-400'>
+          支持直接换行，访客看到的公告会按这里的分行显示。
+        </p>
       </div>
 
       {/* 豆瓣数据源设置 */}

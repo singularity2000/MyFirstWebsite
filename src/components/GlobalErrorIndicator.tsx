@@ -1,99 +1,74 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 interface ErrorInfo {
   id: string;
   message: string;
-  timestamp: number;
 }
 
 export function GlobalErrorIndicator() {
   const [currentError, setCurrentError] = useState<ErrorInfo | null>(null);
-  const [isVisible, setIsVisible] = useState(false);
-  const [isReplacing, setIsReplacing] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastMessageRef = useRef<{ message: string; at: number } | null>(null);
 
   useEffect(() => {
-    // 监听自定义错误事件
-    const handleError = (event: CustomEvent) => {
-      const { message } = event.detail;
-      const newError: ErrorInfo = {
-        id: Date.now().toString(),
-        message,
-        timestamp: Date.now(),
-      };
+    const handleError = (event: Event) => {
+      const message = (
+        event as CustomEvent<{ message?: string }>
+      ).detail?.message?.trim();
+      if (!message) return;
 
-      // 如果已有错误，开始替换动画
-      if (currentError) {
-        setCurrentError(newError);
-        setIsReplacing(true);
-
-        // 动画完成后恢复正常
-        setTimeout(() => {
-          setIsReplacing(false);
-        }, 200);
-      } else {
-        // 第一次显示错误
-        setCurrentError(newError);
+      const now = Date.now();
+      if (
+        lastMessageRef.current?.message === message &&
+        now - lastMessageRef.current.at < 5000
+      ) {
+        return;
       }
+      lastMessageRef.current = { message, at: now };
+      setCurrentError({ id: String(now), message });
 
-      setIsVisible(true);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = setTimeout(() => setCurrentError(null), 6000);
     };
 
-    // 监听错误事件
-    window.addEventListener('globalError', handleError as EventListener);
-
+    window.addEventListener('globalError', handleError);
     return () => {
-      window.removeEventListener('globalError', handleError as EventListener);
+      window.removeEventListener('globalError', handleError);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [currentError]);
+  }, []);
 
-  const handleClose = () => {
-    setIsVisible(false);
-    setCurrentError(null);
-    setIsReplacing(false);
-  };
-
-  if (!isVisible || !currentError) {
-    return null;
-  }
+  if (!currentError) return null;
 
   return (
-    <div className='fixed top-4 right-4 z-[2000]'>
-      {/* 错误卡片 */}
+    <div className='fixed right-4 top-4 z-[2000] w-[min(25rem,calc(100vw-2rem))]'>
       <div
-        className={`bg-red-500 text-white px-4 py-3 rounded-lg shadow-lg flex items-center justify-between min-w-[300px] max-w-[400px] transition-all duration-300 ${
-          isReplacing ? 'scale-105 bg-red-400' : 'scale-100 bg-red-500'
-        } animate-fade-in`}
+        key={currentError.id}
+        role='alert'
+        className='flex items-start gap-3 rounded-2xl border border-red-200 bg-white px-4 py-3 text-red-900 shadow-xl shadow-red-950/10 animate-fade-in dark:border-red-900 dark:bg-gray-950 dark:text-red-100'
       >
-        <span className='text-sm font-medium flex-1 mr-3'>
+        <span className='mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-red-500' />
+        <p className='min-w-0 flex-1 break-words text-sm font-medium'>
           {currentError.message}
-        </span>
+        </p>
         <button
-          onClick={handleClose}
-          className='text-white hover:text-red-100 transition-colors flex-shrink-0'
+          onClick={() => {
+            if (timeoutRef.current) clearTimeout(timeoutRef.current);
+            setCurrentError(null);
+          }}
+          className='shrink-0 rounded-lg p-1 text-red-500 transition hover:bg-red-50 dark:hover:bg-red-950'
           aria-label='关闭错误提示'
         >
-          <svg
-            className='w-5 h-5'
-            fill='none'
-            stroke='currentColor'
-            viewBox='0 0 24 24'
-          >
-            <path
-              strokeLinecap='round'
-              strokeLinejoin='round'
-              strokeWidth={2}
-              d='M6 18L18 6M6 6l12 12'
-            />
-          </svg>
+          <X size={16} />
         </button>
       </div>
     </div>
   );
 }
 
-// 全局错误触发函数
 export function triggerGlobalError(message: string) {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
