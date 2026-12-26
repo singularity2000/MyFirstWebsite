@@ -23,7 +23,7 @@ import {
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 
-import EpisodeSelector from '@/components/EpisodeSelector';
+import EpisodeSelector, { VideoInfo } from '@/components/EpisodeSelector';
 import PageLayout from '@/components/PageLayout';
 
 // 扩展 HTMLVideoElement 类型以支持 hls 属性
@@ -146,7 +146,6 @@ function PlayPageClient() {
   const videoUrl = detail?.episodes?.[currentEpisodeIndex] || '';
   const readyToSave = useRef(false);
   const sourceRequest = useRef(0);
-  const [streamError, setStreamError] = useState(false);
   const [reload, retryStream] = useState(0);
 
   // 总集数
@@ -183,7 +182,7 @@ function PlayPageClient() {
 
   // 保存优选时的测速结果，避免EpisodeSelector重复测速
   const [precomputedVideoInfo, setPrecomputedVideoInfo] = useState<
-    Map<string, { quality: string; loadSpeed: string; pingTime: number }>
+    Map<string, VideoInfo>
   >(new Map());
 
   // 桌面和宽屏手机横屏时可折叠选集面板
@@ -193,7 +192,7 @@ function PlayPageClient() {
   // 换源加载状态
   const [isVideoLoading, setIsVideoLoading] = useState(true);
   const [videoLoadingStage, setVideoLoadingStage] = useState<
-    'initing' | 'sourceChanging'
+    'initing' | 'sourceChanging' | 'reconnecting' | 'unsupported'
   >('initing');
 
   // 播放进度保存相关
@@ -203,13 +202,10 @@ function PlayPageClient() {
   const artPlayerRef = useRef<any>(null);
   const artRef = useRef<HTMLDivElement | null>(null);
 
-  // 全屏时播放器外的重试和换源入口不可见，失败后回到页面布局。
-  useEffect(() => {
-    const player = artPlayerRef.current;
-    if (!streamError || !player) return;
-    if (player.fullscreenWeb) player.fullscreenWeb = false;
-    if (player.fullscreen) player.fullscreen = false;
-  }, [streamError]);
+  const showReconnecting = () => {
+    setVideoLoadingStage('reconnecting');
+    setIsVideoLoading(true);
+  };
 
   // Wake Lock 相关
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
@@ -262,25 +258,13 @@ function PlayPageClient() {
       allResults.push(...batchResults);
     }
 
-    // 等待所有测速完成，包含成功和失败的结果
-    // 保存所有测速结果到 precomputedVideoInfo，供 EpisodeSelector 使用（包含错误结果）
-    const newVideoInfoMap = new Map<
-      string,
-      {
-        quality: string;
-        loadSpeed: string;
-        pingTime: number;
-        hasError?: boolean;
-      }
-    >();
+    // 复用本轮测速结果，避免换源面板在开始播放时再次请求同一清单。
+    const newVideoInfoMap = new Map<string, VideoInfo>();
     allResults.forEach((result, index) => {
       const source = sources[index];
       const sourceKey = `${source.source}-${source.id}`;
 
-      if (result) {
-        // 成功的结果
-        newVideoInfoMap.set(sourceKey, result.testResult);
-      }
+      newVideoInfoMap.set(sourceKey, result?.testResult ?? { hasError: true });
     });
 
     // 过滤出成功的结果用于优选计算
@@ -836,9 +820,6 @@ function PlayPageClient() {
     try {
       const request = ++sourceRequest.current;
       saveCurrentPlayProgress();
-      // 显示换源加载状态
-      setVideoLoadingStage('sourceChanging');
-      setIsVideoLoading(true);
 
       // 记录当前播放进度（仅在同一集数切换时恢复）
       const currentPlayTime = artPlayerRef.current?.currentTime || 0;
@@ -880,12 +861,13 @@ function PlayPageClient() {
         resumeTimeRef.current = currentPlayTime;
       }
 
-      // 同一视频地址不会触发新的 canplay。
+      // 同一地址沿用当前的播放或重连状态，不等待新的 canplay。
       if (newDetail.episodes[targetIndex] === videoUrl) {
-        resumeTimeRef.current = null;
-        setIsVideoLoading(false);
+        if (readyToSave.current) resumeTimeRef.current = null;
       } else {
         readyToSave.current = false;
+        setVideoLoadingStage('sourceChanging');
+        setIsVideoLoading(true);
       }
       // 更新URL参数（不刷新页面）
       const newUrl = new URL(window.location.href);
@@ -925,10 +907,13 @@ function PlayPageClient() {
     const previous = currentEpisodeIndexRef.current;
     if (!episodes?.[index] || index === previous) return;
     sourceRequest.current++;
-    setIsVideoLoading(false);
     saveCurrentPlayProgress();
     resumeTimeRef.current = null;
-    if (episodes[index] !== episodes[previous]) readyToSave.current = false;
+    if (episodes[index] !== episodes[previous]) {
+      readyToSave.current = false;
+      setVideoLoadingStage('initing');
+      setIsVideoLoading(true);
+    }
     setCurrentEpisodeIndex(index);
   };
   const handlePreviousEpisode = () =>
@@ -1208,7 +1193,6 @@ function PlayPageClient() {
       return;
     }
     readyToSave.current = false;
-    setStreamError(false);
     clearTimeout(autoNext.current);
 
     // 检测是否为WebKit浏览器
@@ -1241,6 +1225,9 @@ function PlayPageClient() {
       // 创建新的播放器实例
       Artplayer.PLAYBACK_RATE = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
       Artplayer.USE_RAF = true;
+      // 原生播放由 Artplayer 重连，不设加载截止时间。
+      Artplayer.RECONNECT_TIME_MAX = Infinity;
+      Artplayer.RECONNECT_SLEEP_TIME = 3000;
 
       artPlayerRef.current = new Artplayer({
         container: artRef.current,
@@ -1279,12 +1266,19 @@ function PlayPageClient() {
         // HLS 支持配置
         customType: {
           m3u8: function (video: HTMLVideoElement, url: string) {
+            // 忽略切集、手动重试或离开页面后才到达的旧播放器回调。
+            if (
+              video !== artPlayerRef.current?.video ||
+              url !==
+                detailRef.current?.episodes[currentEpisodeIndexRef.current]
+            )
+              return;
             if (!Hls.isSupported()) {
               if (video.canPlayType('application/vnd.apple.mpegurl')) {
                 video.src = url;
               } else {
-                setStreamError(true);
-                setIsVideoLoading(false);
+                setVideoLoadingStage('unsupported');
+                setIsVideoLoading(true);
               }
               return;
             }
@@ -1308,25 +1302,37 @@ function PlayPageClient() {
                 : Hls.DefaultConfig.loader,
             });
 
-            hls.loadSource(url);
-            hls.attachMedia(video);
             video.hls = hls;
-
-            ensureVideoSource(video, url);
+            // 清单还没解析时 startLoad() 不会重新请求它，需重新 loadSource。
+            let retryTimer: ReturnType<typeof setTimeout> | undefined;
+            let retryDelay = 1500;
+            const cancelRetry = () => {
+              clearTimeout(retryTimer);
+              retryTimer = undefined;
+            };
+            hls.on(Hls.Events.DESTROYING, cancelRetry);
+            hls.on(Hls.Events.MANIFEST_PARSED, () => {
+              cancelRetry();
+              retryDelay = 1500;
+            });
+            hls.on(Hls.Events.FRAG_LOADED, () => {
+              cancelRetry();
+              retryDelay = 1500;
+            });
 
             hls.on(Hls.Events.ERROR, function (event: any, data: any) {
               console.error('HLS Error:', event, data);
               if (data.fatal) {
-                if (video.hls !== hls) return;
-                if (
-                  data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR ||
-                  data.details === Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT ||
-                  data.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR
-                ) {
-                  setStreamError(true);
-                  setIsVideoLoading(false);
+                if (video.hls !== hls || video !== artPlayerRef.current?.video)
                   return;
-                }
+                if (retryTimer !== undefined) return;
+                showReconnecting();
+                retryTimer = setTimeout(() => {
+                  retryTimer = undefined;
+                  if (video.hls === hls && hls.media === video)
+                    hls.loadSource(url);
+                }, retryDelay);
+                retryDelay = Math.min(retryDelay * 2, 15000);
                 switch (data.type) {
                   case Hls.ErrorTypes.NETWORK_ERROR:
                     console.log('网络错误，尝试恢复...');
@@ -1337,12 +1343,14 @@ function PlayPageClient() {
                     hls.recoverMediaError();
                     break;
                   default:
-                    console.log('无法恢复的错误');
-                    hls.destroy();
+                    console.log('等待自动重试...');
                     break;
                 }
               }
             });
+            hls.loadSource(url);
+            hls.attachMedia(video);
+            ensureVideoSource(video, url);
           },
         },
         icons: {
@@ -1498,7 +1506,6 @@ function PlayPageClient() {
       // 监听视频可播放事件，这时恢复播放进度更可靠
       artPlayerRef.current.on('video:canplay', () => {
         readyToSave.current = true;
-        setStreamError(false);
         // 若存在需要恢复的播放进度，则跳转
         if (resumeTimeRef.current && resumeTimeRef.current > 0) {
           try {
@@ -1581,12 +1588,11 @@ function PlayPageClient() {
         }
       });
 
-      artPlayerRef.current.on('error', (err: any) => {
-        console.error('播放器错误:', err);
-        if (!artPlayerRef.current?.currentTime) {
-          setStreamError(true);
-          setIsVideoLoading(false);
-        }
+      // Artplayer 的 error 事件表示已开始重连，此时仍可能正常播放。
+      artPlayerRef.current.on('error', (event: Event) => {
+        const video = artPlayerRef.current?.video;
+        if (video && event.target === video && video.readyState < 3)
+          showReconnecting();
       });
 
       // 监听视频播放结束事件，自动播放下一集
@@ -1727,36 +1733,30 @@ function PlayPageClient() {
               ref={artRef}
               className='bg-black w-full h-full rounded-xl overflow-hidden'
             ></div>
-            {streamError ? (
+            {isVideoLoading && (
               <div
-                className='absolute inset-0 flex items-center justify-center gap-3 text-white text-sm bg-black/80 rounded-xl'
-                role='alert'
+                role='status'
+                className='pointer-events-none absolute top-2 left-2 flex items-center gap-2 rounded-lg bg-black/70 px-3 py-1.5 text-sm text-white'
               >
-                片源加载失败
-                <button
-                  className='rounded-lg bg-white px-4 py-2.5 font-medium text-black hover:bg-gray-200'
-                  onClick={() => {
-                    cleanupPlayer();
-                    setVideoLoadingStage('initing');
-                    setIsVideoLoading(true);
-                    retryStream((n) => n + 1);
-                  }}
-                >
-                  重试
-                </button>
+                {videoLoadingStage === 'initing' && '视频加载中…'}
+                {videoLoadingStage === 'sourceChanging' && '正在切换播放源…'}
+                {videoLoadingStage === 'unsupported' && '浏览器不支持 HLS 播放'}
+                {videoLoadingStage === 'reconnecting' && (
+                  <>
+                    正在自动重连…
+                    <button
+                      className='pointer-events-auto rounded-md bg-white px-3 py-2 font-medium text-black hover:bg-gray-200'
+                      onClick={() => {
+                        cleanupPlayer();
+                        setVideoLoadingStage('initing');
+                        retryStream((n) => n + 1);
+                      }}
+                    >
+                      重试
+                    </button>
+                  </>
+                )}
               </div>
-            ) : (
-              isVideoLoading && (
-                <div
-                  role='status'
-                  className='pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-sm text-white bg-black/70 rounded-xl'
-                >
-                  <LoaderCircle className='animate-spin' size={19} />
-                  {videoLoadingStage === 'sourceChanging'
-                    ? '正在切换播放源…'
-                    : '视频加载中…'}
-                </div>
-              )
             )}
           </div>
           <div className='episodes-wrap'>

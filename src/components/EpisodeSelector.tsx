@@ -13,12 +13,9 @@ import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 
 // 定义视频信息类型
-interface VideoInfo {
-  quality: string;
-  loadSpeed: string;
-  pingTime: number;
-  hasError?: boolean; // 添加错误状态标识
-}
+export type VideoInfo =
+  | { quality: string; loadSpeed: string; pingTime: number; hasError?: false }
+  | { hasError: true };
 
 interface EpisodeSelectorProps {
   /** 总集数 */
@@ -125,12 +122,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
     } catch (error) {
       // 失败时保存错误状态
       setVideoInfoMap((prev) =>
-        new Map(prev).set(sourceKey, {
-          quality: '错误',
-          loadSpeed: '未知',
-          pingTime: 0,
-          hasError: true,
-        })
+        new Map(prev).set(sourceKey, { hasError: true })
       );
     }
   }, []);
@@ -148,10 +140,8 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
       });
 
       // 同步更新 ref，确保 getVideoInfo 能立即看到更新
-      precomputedVideoInfo.forEach((info, key) => {
-        if (!info.hasError) {
-          attemptedSourcesRef.current.add(key);
-        }
+      precomputedVideoInfo.forEach((_, key) => {
+        attemptedSourcesRef.current.add(key);
       });
     }
   }, [precomputedVideoInfo]);
@@ -523,12 +513,16 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                               const sourceKey = `${source.source}-${source.id}`;
                               const videoInfo = videoInfoMap.get(sourceKey);
 
-                              if (videoInfo && videoInfo.quality !== '未知') {
+                              if (
+                                videoInfo &&
+                                (videoInfo.hasError ||
+                                  videoInfo.quality !== '未知')
+                              ) {
                                 if (videoInfo.hasError) {
                                   return (
-                                    <div className='bg-gray-500/10 dark:bg-gray-400/20 text-red-600 dark:text-red-400 px-1.5 py-0 rounded text-xs flex-shrink-0 min-w-[50px] text-center'>
-                                      检测失败
-                                    </div>
+                                    <span className='shrink-0 text-xs text-[var(--muted)]'>
+                                      可试播
+                                    </span>
                                   );
                                 } else {
                                   // 根据分辨率设置不同颜色：2K、4K为紫色，1080p、720p为绿色，其他为黄色
@@ -593,7 +587,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                                 } else {
                                   return (
                                     <div className='text-red-500/90 dark:text-red-400 font-medium text-xs'>
-                                      无测速数据
+                                      暂无测速数据
                                     </div>
                                   ); // 占位div
                                 }
